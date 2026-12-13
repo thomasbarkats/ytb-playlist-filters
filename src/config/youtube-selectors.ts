@@ -6,7 +6,12 @@ export const YOUTUBE_SELECTORS = {
   // Video information selectors
   CHANNEL_NAME: 'yt-formatted-string#text[title]',
   VIDEO_TITLE: '#video-title',
-  VIDEO_DURATION: '#text.ytd-thumbnail-overlay-time-status-renderer',
+  // (badge-shape / attributed-string are the current renderers, #text kept for older rollouts)
+  VIDEO_DURATION: [
+    'ytd-thumbnail-overlay-time-status-renderer .ytBadgeShapeText',
+    'ytd-thumbnail-overlay-time-status-renderer span.ytAttributedStringHost',
+    '#text.ytd-thumbnail-overlay-time-status-renderer'
+  ].join(', '),
   THUMBNAIL: 'ytd-thumbnail',
 
   // Modern layout used by single-channel playlists (lockup view-model)
