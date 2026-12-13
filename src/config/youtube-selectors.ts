@@ -14,6 +14,13 @@ export const YOUTUBE_SELECTORS = {
   ].join(', '),
   THUMBNAIL: 'ytd-thumbnail',
 
+  // YouTube keeps this item at the end of the list while more videos can load
+  // (removed once the whole playlist is loaded)
+  LIST_CONTINUATION: [
+    'ytd-continuation-item-renderer',
+    'ytw-continuation-item-renderer'
+  ].join(', '),
+
   // Modern layout used by single-channel playlists (lockup view-model)
   MODERN: {
     // Section wrapping the playlist list; distinguishes it from the home feed,
@@ -29,6 +36,7 @@ export const YOUTUBE_SELECTORS = {
 
   // Custom UI selectors
   FILTER_CONTAINER: 'yt-wl-filters-container',
+  EMPTY_STATE: 'yt-wl-empty-state',
   FILTER_INPUTS: {
     CHANNEL: '#channelFilter',
     CHANNEL_SEARCH: '#channelSearch',

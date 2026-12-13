@@ -400,6 +400,46 @@ input:focus {
 }
 
 
+/* Empty state when the active filters hide every loaded video */
+
+.yt-wl-empty-state {
+  /* Full width even inside the lockup grid layout */
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 32px 24px 48px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.yt-wl-empty-state svg {
+  width: 44px;
+  height: 44px;
+  color: var(--text-secondary);
+  opacity: 0.6;
+  margin-bottom: 12px;
+}
+
+.empty-state-title {
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.empty-state-subtitle {
+  font-size: 14px;
+  line-height: 1.4;
+  max-width: 420px;
+}
+
+.empty-state-reset {
+  margin-top: 16px;
+}
+
+
 /* Hide Youtube alert banner for non-available videos */
 #alerts {
   display: none !important;

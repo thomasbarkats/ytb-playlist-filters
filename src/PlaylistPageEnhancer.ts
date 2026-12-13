@@ -19,6 +19,10 @@ class PlaylistPageEnhancer {
   private currentUrl: string;
   // Caps ensureUI to one call per frame
   private ensureScheduled: boolean;
+  // Whether the list loader was present at the last observed mutation,
+  // to detect its removal (playlist fully loaded) without re-filtering
+  // the whole list on every unrelated mutation
+  private loaderPresent: boolean;
 
   constructor() {
     this.channelFilters = new Set<string>();
@@ -27,6 +31,7 @@ class PlaylistPageEnhancer {
     this.building = false;
     this.currentUrl = window.location.href;
     this.ensureScheduled = false;
+    this.loaderPresent = false;
     this.currentFilters = {
       channel: '',
       channelSearch: '',
@@ -228,6 +233,9 @@ class PlaylistPageEnhancer {
     // Drop any observer bound to a previous container
     this.videoObserver?.disconnect();
 
+    // Snapshot loader presence before observing mutations
+    this.loaderPresent = this.isListLoading();
+
     // Process initial videos
     this.processVideos(this.getVideoElements());
     this.applyFilters();
@@ -242,6 +250,7 @@ class PlaylistPageEnhancer {
         }
       }
       if (hasNewVideos) {
+        this.loaderPresent = this.isListLoading();
         // Wait for durations to render, capped: private videos never get one
         const checkDurations = async (attempts = 0) => {
           const newVideos = this.getVideoElements();
@@ -256,6 +265,11 @@ class PlaylistPageEnhancer {
           }
         };
         checkDurations();
+      } else if (this.loaderPresent && !this.isListLoading()) {
+        // The loader just disappeared: the playlist is fully loaded,
+        // re-evaluate the empty state once
+        this.loaderPresent = false;
+        if (this.hasActiveFilters()) this.applyFilters();
       }
     });
 
@@ -283,6 +297,13 @@ class PlaylistPageEnhancer {
   private hasDurationLoaded(video: Element): boolean {
     const selector = this.modern ? SELECTORS.MODERN.VIDEO_DURATION : SELECTORS.VIDEO_DURATION;
     return !!video.querySelector(selector);
+  }
+
+  // Whether YouTube can still append more videos to the list: it keeps a
+  // continuation item at the end of the list while more can be loaded
+  private isListLoading(): boolean {
+    const container = this.getListContainer();
+    return !!container?.querySelector(SELECTORS.LIST_CONTINUATION);
   }
 
   // The video's title link (also the source of its watch URL)
@@ -554,14 +575,23 @@ class PlaylistPageEnhancer {
       (video as HTMLElement).style.display = visibleSet.has(video) ? '' : 'none';
     });
 
+    // Empty state when every loaded video is filtered out
+    this.updateEmptyState(videos.length > 0 && visibleVideos.length === 0);
+
     // Update stats display
     const stats = this.calculateVideoStats(visibleVideos);
     const statsTextElement = getElement(SELECTORS.STATS_TEXT);
     const infoIcon = getElement(SELECTORS.STATS_INFO_ICON);
     if (statsTextElement) {
-      statsTextElement.textContent = this.hasActiveFilters()
+      // Write only on change: setting textContent (even to the same value)
+      // mutates the DOM inside the observed container and would re-trigger
+      // the observer
+      const statsText = this.hasActiveFilters()
         ? `${stats.count} videos • ${stats.duration} total`
         : '';
+      if (statsTextElement.textContent !== statsText) {
+        statsTextElement.textContent = statsText;
+      }
     }
     // The (i) warns that only the videos loaded so far are counted/filtered
     if (infoIcon) {
@@ -578,6 +608,41 @@ class PlaylistPageEnhancer {
     if (playButton) {
       playButton.style.display = (this.hasActiveFilters() && visibleVideos.length >= 2) ? '' : 'none';
     }
+  }
+
+  // Show a friendly message inside the list when filters hide every video.
+  // Hidden while YouTube's loader is in the list: more videos may still load
+  // and match the filters.
+  private updateEmptyState(show: boolean): void {
+    if (show && this.isListLoading()) show = false;
+
+    const container = this.getListContainer();
+    if (!container) return;
+
+    const selector = `.${SELECTORS.EMPTY_STATE}`;
+    const message = container.querySelector(selector) as HTMLElement | null;
+
+    if (!show) {
+      if (message) message.style.display = 'none';
+      return;
+    }
+
+    if (!message) {
+      const emptyState = document.createElement('div');
+      emptyState.className = SELECTORS.EMPTY_STATE;
+      emptyState.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+        </svg>
+        <div class="empty-state-title">No videos match your filters</div>
+        <div class="empty-state-subtitle">Try adjusting your filters, or reset them to see all videos.</div>
+        <button class="yt-wl-filters-btn empty-state-reset">Reset all filters</button>`;
+      emptyState.querySelector('.empty-state-reset')?.addEventListener('click', () => this.resetAllFilters());
+      container.appendChild(emptyState);
+      emptyState.style.display = '';
+      return;
+    }
+    message.style.display = '';
   }
 
   // Check if any filters are currently active
